@@ -1,0 +1,99 @@
+{% extends "dashboard/base.html" %}
+{% block title %}IP Management{% endblock %}
+{% block nav_ips %}active{% endblock %}
+{% block page_title %}IP Management{% endblock %}
+
+{% block content %}
+{% if error %}
+  <div class="alert alert-danger"><i class="fa-solid fa-circle-xmark"></i> {{ error }}</div>
+{% endif %}
+{% if success %}
+  <div class="alert alert-success"><i class="fa-solid fa-circle-check"></i> {{ success }}</div>
+{% endif %}
+
+<!-- Quick Action Form -->
+<div class="panel" style="margin-bottom:1.5rem;">
+  <div class="panel-header"><h2><i class="fa-solid fa-plus"></i> Quick Action</h2></div>
+  <div class="panel-body">
+    <form method="post" class="inline-form">
+      {% csrf_token %}
+      <input type="text" name="ip" placeholder="IP Address (e.g. 10.0.0.1)" class="form-input" required style="flex:1;min-width:220px;"/>
+      <button type="submit" name="action" value="block"      class="btn btn-danger"><i class="fa-solid fa-ban"></i> Block</button>
+      <button type="submit" name="action" value="unblock"    class="btn btn-ghost"><i class="fa-solid fa-lock-open"></i> Unblock</button>
+      <button type="submit" name="action" value="whitelist"  class="btn btn-success"><i class="fa-solid fa-shield-check"></i> Whitelist</button>
+      <button type="submit" name="action" value="unwhitelist" class="btn btn-ghost"><i class="fa-solid fa-xmark"></i> Remove Whitelist</button>
+    </form>
+  </div>
+</div>
+
+<div class="panels-row">
+  <!-- Blacklist -->
+  <div class="panel">
+    <div class="panel-header">
+      <h2><i class="fa-solid fa-ban"></i> Blacklist <span class="count-badge danger">{{ blacklist|length }}</span></h2>
+    </div>
+    <div class="panel-body">
+      {% if blacklist %}
+      <table class="data-table">
+        <thead><tr><th>IP</th><th>Offenses</th><th>Added</th><th>Notes</th><th>Action</th></tr></thead>
+        <tbody>
+          {% for entry in blacklist %}
+          <tr>
+            <td class="mono">{{ entry.ip }}</td>
+            <td>{{ entry.offense_count }}</td>
+            <td class="mono">{{ entry.added_at|date:"M d, H:i" }}</td>
+            <td class="text-muted">{{ entry.notes|default:"—" }}</td>
+            <td>
+              <form method="post" style="display:inline;">
+                {% csrf_token %}
+                <input type="hidden" name="ip" value="{{ entry.ip }}"/>
+                <button type="submit" name="action" value="unblock" class="btn btn-xs btn-ghost">
+                  <i class="fa-solid fa-lock-open"></i> Unblock
+                </button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        <div class="empty-state"><i class="fa-solid fa-circle-check"></i><p>Blacklist is empty.</p></div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Whitelist -->
+  <div class="panel">
+    <div class="panel-header">
+      <h2><i class="fa-solid fa-shield-check"></i> Whitelist <span class="count-badge success">{{ whitelist|length }}</span></h2>
+    </div>
+    <div class="panel-body">
+      {% if whitelist %}
+      <table class="data-table">
+        <thead><tr><th>IP</th><th>Added</th><th>Notes</th><th>Action</th></tr></thead>
+        <tbody>
+          {% for entry in whitelist %}
+          <tr>
+            <td class="mono">{{ entry.ip }}</td>
+            <td class="mono">{{ entry.added_at|date:"M d, H:i" }}</td>
+            <td class="text-muted">{{ entry.notes|default:"—" }}</td>
+            <td>
+              <form method="post" style="display:inline;">
+                {% csrf_token %}
+                <input type="hidden" name="ip" value="{{ entry.ip }}"/>
+                <button type="submit" name="action" value="unwhitelist" class="btn btn-xs btn-ghost">
+                  <i class="fa-solid fa-xmark"></i> Remove
+                </button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        <div class="empty-state"><i class="fa-solid fa-circle-check"></i><p>Whitelist is empty.</p></div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

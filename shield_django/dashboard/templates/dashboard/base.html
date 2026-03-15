@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>{% block title %}ShieldX{% endblock %} — Host-Based DDoS Protection</title>
+  <meta name="description" content="ShieldX — Real-time DoS/DDoS Detection and Mitigation Dashboard"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  {% load static %}
+  <link rel="stylesheet" href="{% static 'dashboard/dashboard.css' %}"/>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <div class="layout">
+
+    <!-- ── Sidebar ────────────────────────────────────────────────── -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <span class="brand-icon"><i class="fa-solid fa-shield-halved"></i></span>
+        <span class="brand-name">Shield<span class="brand-accent">X</span></span>
+      </div>
+
+      <nav class="sidebar-nav">
+        <!-- New SOC Dashboard Link -->
+        <a href="{% url 'soc-dashboard' %}" class="nav-item" style="color: #ef4444; font-weight: 600; background: rgba(239, 68, 68, 0.1); border-left: 3px solid #ef4444; margin-bottom: 8px;">
+          <i class="fa-solid fa-shield-virus"></i> SOC Dashboard <span style="font-size: 10px; background: #ef4444; color: #fff; padding: 2px 6px; border-radius: 10px; margin-left: auto;">NEW</span>
+        </a>
+
+        <a href="{% url 'dashboard-index' %}"    class="nav-item {% block nav_dash %}{% endblock %}">
+          <i class="fa-solid fa-gauge-high"></i> Main Dashboard
+        </a>
+        <a href="{% url 'dashboard-events' %}"   class="nav-item {% block nav_events %}{% endblock %}">
+          <i class="fa-solid fa-list-ul"></i> Events
+        </a>
+        <a href="{% url 'dashboard-ips' %}"      class="nav-item {% block nav_ips %}{% endblock %}">
+          <i class="fa-solid fa-network-wired"></i> IP Management
+        </a>
+        <a href="{% url 'dashboard-settings' %}" class="nav-item {% block nav_settings %}{% endblock %}">
+          <i class="fa-solid fa-sliders"></i> Settings
+        </a>
+        <div class="nav-divider"></div>
+        <a href="/api/" target="_blank" class="nav-item">
+          <i class="fa-solid fa-code"></i> REST API
+        </a>
+        <a href="/admin/" target="_blank" class="nav-item">
+          <i class="fa-solid fa-screwdriver-wrench"></i> Admin
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <span class="status-dot"></span> Engine Active
+      </div>
+    </aside>
+
+    <!-- ── Main content ───────────────────────────────────────────── -->
+    <main class="main-content">
+      <header class="topbar">
+        <h1 class="page-title">{% block page_title %}Dashboard{% endblock %}</h1>
+        <div class="topbar-right">
+          <span class="topbar-badge"><i class="fa-solid fa-shield-halved"></i> ShieldX v2.0</span>
+        </div>
+      </header>
+
+      <div class="content-area">
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+
+  </div>
+
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

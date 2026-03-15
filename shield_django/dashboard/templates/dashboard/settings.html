@@ -1,0 +1,89 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Settings{% endblock %}
+{% block nav_settings %}active{% endblock %}
+{% block page_title %}Engine Settings{% endblock %}
+
+{% block content %}
+<div class="panel">
+  <div class="panel-header"><h2><i class="fa-solid fa-sliders"></i> Current Configuration</h2></div>
+  <div class="panel-body">
+    <p class="text-muted" style="margin-bottom:1.5rem;">
+      These defaults are set in <code>settings.py → SHIELDX_DEFAULTS</code>.
+      Override them at runtime with <code>python manage.py run_monitor --help</code>.
+    </p>
+    <table class="data-table settings-table">
+      <thead><tr><th>Parameter</th><th>Value</th><th>CLI Flag</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Interface</td>
+          <td class="mono">{{ config.INTERFACE|default:"all" }}</td>
+          <td class="mono">-i / --interface</td>
+          <td>Network interface to sniff on</td>
+        </tr>
+        <tr>
+          <td>Threshold</td>
+          <td class="mono">{{ config.THRESHOLD }} pkt/window</td>
+          <td class="mono">-t / --threshold</td>
+          <td>Packets per window before flagging an IP</td>
+        </tr>
+        <tr>
+          <td>Time Window</td>
+          <td class="mono">{{ config.WINDOW }}s</td>
+          <td class="mono">-w / --window</td>
+          <td>Sliding-window duration in seconds</td>
+        </tr>
+        <tr>
+          <td>Offenses</td>
+          <td class="mono">{{ config.OFFENSES }}</td>
+          <td class="mono">-o / --offenses</td>
+          <td>Offense count before auto-blacklisting</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-header"><h2><i class="fa-solid fa-terminal"></i> CLI Commands</h2></div>
+  <div class="panel-body">
+    <div class="code-block">
+<pre># Start with defaults
+sudo python manage.py run_monitor
+
+# Custom interface and thresholds (Linux + root required for packet capture)
+sudo python manage.py run_monitor -i eth0 -t 200 -w 10 -o 5
+
+# View all options
+python manage.py run_monitor --help
+
+# Apply database migrations
+python manage.py migrate
+
+# Create admin user
+python manage.py createsuperuser
+
+# Run development server
+python manage.py runserver</pre>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-header"><h2><i class="fa-solid fa-plug"></i> REST API Endpoints</h2></div>
+  <div class="panel-body">
+    <table class="data-table">
+      <thead><tr><th>Method</th><th>Endpoint</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td><span class="badge badge-get">GET</span></td><td class="mono">/api/events/</td><td>Paginated event list (filterable)</td></tr>
+        <tr><td><span class="badge badge-get">GET</span></td><td class="mono">/api/events/summary/</td><td>Attack-type aggregate statistics</td></tr>
+        <tr><td><span class="badge badge-get">GET</span></td><td class="mono">/api/ips/blacklist/</td><td>All blacklisted IPs</td></tr>
+        <tr><td><span class="badge badge-post">POST</span></td><td class="mono">/api/ips/blacklist/&lt;ip&gt;/block/</td><td>Manually block an IP</td></tr>
+        <tr><td><span class="badge badge-del">DELETE</span></td><td class="mono">/api/ips/blacklist/&lt;ip&gt;/unblock/</td><td>Unblock an IP</td></tr>
+        <tr><td><span class="badge badge-get">GET</span></td><td class="mono">/api/ips/whitelist/</td><td>All whitelisted IPs</td></tr>
+        <tr><td><span class="badge badge-post">POST</span></td><td class="mono">/api/ips/whitelist/add/</td><td>Add IP to whitelist</td></tr>
+        <tr><td><span class="badge badge-get">GET</span></td><td class="mono">/api/status/</td><td>Engine status + statistics</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

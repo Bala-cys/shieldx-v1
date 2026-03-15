@@ -1,0 +1,14 @@
+SECRET_KEY=django-insecure-your-actual-secret-key-here
+DEBUG=True
+
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_HOST_USER=yourname@gmail.com
+EMAIL_HOST_PASSWORD=abcd efgh ijkl mnop
+ADMIN_EMAIL=yourname@gmail.com
+DEFAULT_FROM_EMAIL=yourname@gmail.com
+
+
+replace>>>
+your-real-email@gmail.com==>REMOVED_EMAIL
+abcd efgh ijkl mnop==>REMOVED_PASSWORD

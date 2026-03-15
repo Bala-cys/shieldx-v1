@@ -1,0 +1,276 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}ShieldX SOC Dashboard{% endblock %}</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡</text></svg>">
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg-primary:      #0a0a0a;
+      --bg-secondary:    #111111;
+      --bg-card:         #1a1a1a;
+      --accent-red:      #ff2b2b;
+      --accent-red-glow: rgba(255, 43, 43, 0.25);
+      --text-primary:    #ffffff;
+      --text-secondary:  #aaaaaa;
+      --border-color:    #2a2a2a;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      margin: 0;
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      position: fixed; top: 0; left: 0; bottom: 0;
+      width: 220px; background: var(--bg-secondary);
+      border-right: 1px solid var(--border-color);
+      display: flex; flex-direction: column; z-index: 100;
+    }
+    .sidebar-brand {
+      padding: 20px 18px; border-bottom: 1px solid var(--border-color);
+      display: flex; align-items: center; gap: 10px;
+    }
+    .sidebar-brand .logo-text {
+      font-size: 20px; font-weight: 700; letter-spacing: 2px; color: var(--accent-red);
+    }
+    .sidebar-nav { flex: 1; padding: 16px 0; }
+    .nav-item a {
+      display: flex; align-items: center; gap: 10px; padding: 10px 18px;
+      color: var(--text-secondary); text-decoration: none; font-size: 14px;
+      border-left: 3px solid transparent; transition: all .2s;
+    }
+    .nav-item a:hover, .nav-item a.active {
+      color: var(--text-primary); background: rgba(255,43,43,.08);
+      border-left-color: var(--accent-red);
+    }
+    .sidebar-footer {
+      padding: 14px 18px; border-top: 1px solid var(--border-color); font-size: 12px; color: var(--text-secondary);
+    }
+    .status-dot {
+      display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+      background: #28a745; margin-right: 6px;
+      box-shadow: 0 0 6px #28a745;
+    }
+
+    /* ── Main content ── */
+    .main-content { margin-left: 220px; display: flex; flex-direction: column; min-height: 100vh; }
+
+    /* ── Top header ── */
+    .top-header {
+      background: var(--bg-secondary); border-bottom: 1px solid var(--border-color);
+      padding: 0 24px; height: 60px; display: flex; align-items: center;
+      justify-content: space-between; position: sticky; top: 0; z-index: 50;
+    }
+    .page-title { font-size: 16px; font-weight: 600; letter-spacing: .5px; }
+    .live-clock { font-family: 'Courier New', monospace; font-size: 13px; color: var(--accent-red); font-weight: 600; }
+
+    /* ── Content area ── */
+    .content-area { padding: 24px; flex: 1; }
+
+    /* ── Stat cards ── */
+    .stat-card {
+      background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 10px;
+      padding: 20px; transition: border-color .2s, box-shadow .2s;
+    }
+    .stat-card:hover { border-color: #3a3a3a; box-shadow: 0 4px 20px rgba(0,0,0,.4); }
+    .stat-card .stat-icon {
+      width: 42px; height: 42px; border-radius: 8px; display: flex;
+      align-items: center; justify-content: center; font-size: 18px; margin-bottom: 12px;
+    }
+    .stat-card .stat-value { font-size: 32px; font-weight: 700; line-height: 1; }
+    .stat-card .stat-label { font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin-top: 4px; }
+
+    /* ── Panel cards ── */
+    .panel {
+      background: var(--bg-card); border: 1px solid var(--border-color);
+      border-radius: 10px; overflow: hidden;
+    }
+    .panel-header {
+      padding: 14px 20px; border-bottom: 1px solid var(--border-color);
+      display: flex; align-items: center; justify-content: space-between;
+      background: rgba(255,255,255,.02);
+    }
+    .panel-title { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: var(--text-secondary); }
+    .panel-body { padding: 0; }
+
+    /* ── Severity badges ── */
+    .badge-critical { background: #dc354522; color: #ff4444; border: 1px solid #dc354555; }
+    .badge-high     { background: #fd7e1422; color: #ff8c42; border: 1px solid #fd7e1455; }
+    .badge-medium   { background: #ffc10722; color: #ffd700; border: 1px solid #ffc10755; }
+    .badge-low      { background: #28a74522; color: #50fa7b; border: 1px solid #28a74555; }
+
+    /* ── Flashing pulse dot (Critical/High threats) ── */
+    @keyframes pulseRed {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(255,43,43,.8); }
+      50%       { box-shadow: 0 0 0 6px rgba(255,43,43,0); }
+    }
+    .pulse-dot {
+      display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+      background: var(--accent-red); animation: pulseRed 1.4s ease-in-out infinite;
+      flex-shrink: 0;
+    }
+
+    /* ── Table ── */
+    .soc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .soc-table th {
+      padding: 10px 16px; text-align: left; font-size: 10px; text-transform: uppercase;
+      letter-spacing: 1px; color: var(--text-secondary); background: rgba(255,255,255,.02);
+      border-bottom: 1px solid var(--border-color);
+    }
+    .soc-table td { padding: 12px 16px; border-bottom: 1px solid #1e1e1e; vertical-align: middle; }
+    .soc-table tr:last-child td { border-bottom: none; }
+    .soc-table tr:hover td { background: rgba(255,255,255,.02); }
+    .row-critical { border-left: 3px solid #dc3545; }
+    .row-high     { border-left: 3px solid #fd7e14; }
+    .row-medium   { border-left: 3px solid #ffc107; }
+    .row-low      { border-left: 3px solid #28a745; }
+
+    /* ── AI analysis panel ── */
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .ai-result {
+      animation: fadeInUp .35s ease;
+      background: #0d1117; border: 1px solid #30363d;
+      border-left: 3px solid var(--accent-red);
+      border-radius: 8px; padding: 20px; margin-top: 12px;
+    }
+    .ai-result h5 { color: var(--accent-red); font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 14px; }
+    .ai-section { margin-bottom: 14px; }
+    .ai-section-title { font-weight: 600; color: #58a6ff; font-size: 13px; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+    .ai-section-body  { color: #c9d1d9; font-size: 13px; line-height: 1.6; }
+    .btn-explain {
+      background: transparent; border: 1px solid var(--accent-red); color: var(--accent-red);
+      font-size: 11px; padding: 4px 12px; border-radius: 4px; cursor: pointer; transition: all .2s;
+    }
+    .btn-explain:hover { background: var(--accent-red); color: #fff; box-shadow: 0 0 10px var(--accent-red-glow); }
+    .btn-explain:disabled { opacity: .4; cursor: not-allowed; }
+
+    /* ── Chart container ── */
+    .chart-container { position: relative; height: 200px; padding: 16px 20px 10px; }
+
+    /* ── Threat list scroll ── */
+    .threat-list { max-height: 300px; overflow-y: auto; }
+    .threat-list::-webkit-scrollbar { width: 4px; }
+    .threat-list::-webkit-scrollbar-track { background: transparent; }
+    .threat-list::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 2px; }
+    .threat-item {
+      display: flex; align-items: center; gap: 12px; padding: 12px 20px;
+      border-bottom: 1px solid #1e1e1e;
+    }
+    .threat-item:last-child { border-bottom: none; }
+    .threat-meta { flex: 1; min-width: 0; }
+    .threat-ip   { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .threat-type { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+    .threat-time { font-size: 11px; color: #555; white-space: nowrap; }
+
+    /* ── Glow effect for critical cards ── */
+    .card-critical { border-color: rgba(255,43,43,.4) !important; box-shadow: 0 0 20px rgba(255,43,43,.1); }
+
+    /* ── Scrollable AI panel ── */
+    .ai-table-body { max-height: 400px; overflow-y: auto; }
+    .spinner-sm { display: inline-block; width: 14px; height: 14px; border: 2px solid transparent; border-top-color: currentColor; border-radius: 50%; animation: spin .6s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Responsive ── */
+    @media (max-width: 768px) {
+      .sidebar { width: 60px; }
+      .sidebar-brand .logo-text, .nav-item a span, .sidebar-footer { display: none; }
+      .main-content { margin-left: 60px; }
+    }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+<!-- ── Sidebar ───────────────────────────────────────────── -->
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <span style="font-size:22px;">🛡</span>
+    <span class="logo-text">SHIELDX</span>
+  </div>
+  <nav class="sidebar-nav">
+    <ul class="nav-item list-unstyled mb-0">
+      <li class="nav-item">
+        <a href="/monitor/" class="{% block nav_soc %}{% endblock %}">
+          <i class="bi bi-speedometer2"></i><span>SOC Dashboard</span>
+        </a>
+      </li>
+      <li class="nav-item">
+        <a href="/">
+          <i class="bi bi-grid-1x2"></i><span>Main Dashboard</span>
+        </a>
+      </li>
+      <li class="nav-item">
+        <a href="/events/">
+          <i class="bi bi-list-ul"></i><span>Events</span>
+        </a>
+      </li>
+      <li class="nav-item">
+        <a href="/ips/">
+          <i class="bi bi-shield-lock"></i><span>IP Management</span>
+        </a>
+      </li>
+      <li class="nav-item">
+        <a href="/api/status/" target="_blank">
+          <i class="bi bi-activity"></i><span>API Status</span>
+        </a>
+      </li>
+      <li class="nav-item">
+        <a href="/admin/" target="_blank">
+          <i class="bi bi-gear"></i><span>Admin</span>
+        </a>
+      </li>
+    </ul>
+  </nav>
+  <div class="sidebar-footer">
+    <span class="status-dot"></span> Engine Active
+  </div>
+</aside>
+
+<!-- ── Main content ──────────────────────────────────────── -->
+<div class="main-content">
+  <header class="top-header">
+    <div class="page-title">{% block page_title %}ShieldX SOC{% endblock %}</div>
+    <div class="d-flex align-items-center gap-3">
+      <span class="live-clock" id="live-clock">--:--:--</span>
+      <span class="badge" style="background:rgba(255,43,43,.15); color:#ff2b2b; border:1px solid rgba(255,43,43,.3);">
+        <i class="bi bi-shield-fill-exclamation me-1"></i>MONITORING
+      </span>
+    </div>
+  </header>
+
+  <div class="content-area">
+    {% block content %}{% endblock %}
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  // Live clock
+  function updateClock() {
+    const now = new Date();
+    document.getElementById('live-clock').textContent = now.toLocaleTimeString('en-GB', {hour12: false});
+  }
+  updateClock();
+  setInterval(updateClock, 1000);
+</script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

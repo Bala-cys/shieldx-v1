@@ -1,0 +1,375 @@
+{% extends "monitor/base.html" %}
+{% block title %}SOC Dashboard — ShieldX{% endblock %}
+{% block page_title %}Security Operations Center{% endblock %}
+{% block nav_soc %}active{% endblock %}
+
+{% block content %}
+
+<!-- ── 1. STAT CARDS ──────────────────────────────────────────────── -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3 col-6">
+    <div class="stat-card">
+      <div class="stat-icon" style="background:rgba(88,166,255,.12); color:#58a6ff;">
+        <i class="bi bi-database"></i>
+      </div>
+      <div class="stat-value">{{ total_events }}</div>
+      <div class="stat-label">Total Events</div>
+    </div>
+  </div>
+  <div class="col-md-3 col-6">
+    <div class="stat-card {% if active_threats > 0 %}card-critical{% endif %}">
+      <div class="stat-icon" style="background:rgba(255,43,43,.12); color:#ff2b2b;">
+        <i class="bi bi-exclamation-triangle"></i>
+      </div>
+      <div class="stat-value" style="color:{% if active_threats > 0 %}#ff2b2b{% else %}#fff{% endif %};">
+        {{ active_threats }}
+      </div>
+      <div class="stat-label">Active Threats</div>
+    </div>
+  </div>
+  <div class="col-md-3 col-6">
+    <div class="stat-card">
+      <div class="stat-icon" style="background:rgba(253,126,20,.12); color:#fd7e14;">
+        <i class="bi bi-fire"></i>
+      </div>
+      <div class="stat-value" style="color:#fd7e14;">{{ high_count }}</div>
+      <div class="stat-label">High Alerts</div>
+    </div>
+  </div>
+  <div class="col-md-3 col-6">
+    <div class="stat-card {% if critical_count > 0 %}card-critical{% endif %}">
+      <div class="stat-icon" style="background:rgba(220,53,69,.12); color:#dc3545;">
+        <i class="bi bi-shield-x"></i>
+      </div>
+      <div class="stat-value" style="color:#dc3545;">{{ critical_count }}</div>
+      <div class="stat-label">Critical Alerts</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── 2. NETWORK TRAFFIC CHART ───────────────────────────────────── -->
+<div class="panel mb-4">
+  <div class="panel-header">
+    <span class="panel-title"><i class="bi bi-activity me-2"></i>Network Traffic — Packet Volume</span>
+    <span style="font-size:11px; color:#555;">Last 20 events</span>
+  </div>
+  <div class="chart-container">
+    <canvas id="trafficChart"></canvas>
+  </div>
+</div>
+
+<!-- ── 3. TWO-COLUMN: Active Threats + Recent Alerts ─────────────── -->
+<div class="row g-3 mb-4">
+  <!-- Active Threats -->
+  <div class="col-lg-5">
+    <div class="panel h-100">
+      <div class="panel-header">
+        <span class="panel-title"><i class="bi bi-shield-exclamation me-2"></i>Active Threats</span>
+        <span class="badge" style="background:rgba(255,43,43,.15); color:#ff2b2b; border:1px solid rgba(255,43,43,.3); font-size:10px;">
+          {{ active_threats }} active
+        </span>
+      </div>
+      <div class="threat-list">
+        {% for event in events %}
+          {% if event.is_active %}
+          <div class="threat-item">
+            {% if event.severity == "Critical" or event.severity == "High" %}
+              <div class="pulse-dot"></div>
+            {% else %}
+              <div style="width:8px; height:8px; border-radius:50%; background:
+                {% if event.severity == 'Medium' %}#ffc107{% else %}#28a745{% endif %};"></div>
+            {% endif %}
+            <div class="threat-meta">
+              <div class="threat-ip">{{ event.source_ip }}</div>
+              <div class="threat-type">{{ event.attack_type }} → {{ event.destination_ip }}</div>
+            </div>
+            <div style="text-align:right;">
+              <span class="badge rounded-pill badge-{{ event.severity|lower }}">{{ event.severity }}</span>
+              <div class="threat-time mt-1">{{ event.timestamp|date:"H:i:s" }}</div>
+            </div>
+          </div>
+          {% endif %}
+        {% empty %}
+          <div class="threat-item" style="color:#555; font-size:13px; justify-content:center;">
+            <i class="bi bi-check-circle me-2" style="color:#28a745;"></i> No active threats
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent Alerts Table -->
+  <div class="col-lg-7">
+    <div class="panel h-100">
+      <div class="panel-header">
+        <span class="panel-title"><i class="bi bi-bell me-2"></i>Recent Alerts</span>
+        <span style="font-size:11px; color:#555;">Last 50 events</span>
+      </div>
+      <div class="panel-body" style="overflow-x:auto; max-height:310px; overflow-y:auto;">
+        <table class="soc-table">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Type</th>
+              <th>Source IP</th>
+              <th>Packets</th>
+              <th>Severity</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for event in events %}
+            <tr class="row-{{ event.severity|lower }}">
+              <td style="font-size:12px; color:#777; white-space:nowrap;">{{ event.timestamp|date:"H:i:s" }}</td>
+              <td style="font-weight:600; font-size:12px;">{{ event.attack_type }}</td>
+              <td style="font-family:monospace; font-size:12px;">{{ event.source_ip }}</td>
+              <td style="font-size:12px; text-align:right;">{{ event.packet_count|default:"—" }}</td>
+              <td>
+                <span class="badge rounded-pill badge-{{ event.severity|lower }}">{{ event.severity }}</span>
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center" style="color:#555; padding:20px;">No events recorded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── 4. AI THREAT ANALYSIS PANEL ───────────────────────────────── -->
+<div class="panel mb-4">
+  <div class="panel-header">
+    <span class="panel-title"><i class="bi bi-cpu me-2"></i>AI Threat Analysis
+      <span style="font-size:10px; color:#555; font-weight:400; margin-left:8px;">powered by llama3.2:1b</span>
+    </span>
+    <span style="font-size:11px; color:#555;">Click "Explain" to run AI analysis · Results are cached after first run</span>
+  </div>
+  <div class="ai-table-body">
+    <table class="soc-table">
+      <thead>
+        <tr>
+          <th style="width:90px;">Time</th>
+          <th>Attack</th>
+          <th>Source IP</th>
+          <th>Severity</th>
+          <th style="width:120px;">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for event in events %}
+        <tr id="event-row-{{ event.pk }}">
+          <td style="font-size:11px; color:#777;">{{ event.timestamp|date:"H:i:s" }}</td>
+          <td style="font-weight:600; font-size:12px;">{{ event.attack_type }}</td>
+          <td style="font-family:monospace; font-size:12px;">{{ event.source_ip }}</td>
+          <td><span class="badge rounded-pill badge-{{ event.severity|lower }}">{{ event.severity }}</span></td>
+          <td>
+            <button
+              class="btn-explain"
+              id="btn-{{ event.pk }}"
+              onclick="explainWithAI({{ event.pk }}, this)"
+              {% if event.has_ai_analysis %}data-cached="true"{% endif %}>
+              {% if event.has_ai_analysis %}
+                <i class="bi bi-check-circle me-1"></i>Cached
+              {% else %}
+                <i class="bi bi-cpu me-1"></i>Explain
+              {% endif %}
+            </button>
+          </td>
+        </tr>
+        <tr id="ai-row-{{ event.pk }}" style="display:none;">
+          <td colspan="5" style="padding:0 0 12px 32px; background:#0d0d0d;">
+            <div id="ai-result-{{ event.pk }}"></div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center" style="color:#555; padding:20px;">No events to analyse.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Optional: pre-load cached analyses on page load -->
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    // Auto-load cached analyses
+    document.querySelectorAll('[data-cached="true"]').forEach(btn => {
+      const pk = btn.id.replace('btn-', '');
+      explainWithAI(parseInt(pk), btn, true);   // silent pre-load
+    });
+  });
+</script>
+
+{% endblock %}
+
+
+{% block extra_js %}
+<script>
+// ── Chart.js Traffic Chart ─────────────────────────────────────────
+const ctx = document.getElementById('trafficChart').getContext('2d');
+const trafficChart = new Chart(ctx, {
+  type: 'line',
+  data: {
+    labels: {{ chart_labels|safe }},
+    datasets: [{
+      label: 'Packet Count',
+      data: {{ chart_data|safe }},
+      borderColor: '#ff2b2b',
+      backgroundColor: 'rgba(255,43,43,0.08)',
+      borderWidth: 2,
+      pointRadius: 3,
+      pointBackgroundColor: '#ff2b2b',
+      pointBorderColor: '#ff2b2b',
+      fill: true,
+      tension: 0.4,
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: { duration: 600 },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: '#1a1a1a',
+        borderColor: '#2a2a2a',
+        borderWidth: 1,
+        titleColor: '#aaa',
+        bodyColor: '#fff',
+        padding: 10,
+      }
+    },
+    scales: {
+      x: {
+        ticks: { color: '#555', font: { size: 10 } },
+        grid:  { color: '#1a1a1a' },
+      },
+      y: {
+        ticks: { color: '#555', font: { size: 10 } },
+        grid:  { color: '#1a1a1a' },
+        beginAtZero: true,
+      }
+    }
+  }
+});
+
+// ── CSRF helper ─────────────────────────────────────────────────────
+function getCsrfToken() {
+  const cookies = document.cookie.split(';');
+  for (let c of cookies) {
+    const [name, val] = c.trim().split('=');
+    if (name === 'csrftoken') return decodeURIComponent(val);
+  }
+  return '';
+}
+
+// ── AI Threat Analysis ───────────────────────────────────────────────
+function explainWithAI(eventId, btn, silent = false) {
+  const resultDiv = document.getElementById('ai-result-' + eventId);
+  const aiRow     = document.getElementById('ai-row-'    + eventId);
+
+  // If already shown and just toggling — skip on silent load
+  if (!silent && aiRow.style.display !== 'none' && resultDiv.innerHTML.trim()) {
+    aiRow.style.display = 'none';
+    return;
+  }
+
+  // Show spinner on button
+  if (!silent) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-sm me-1"></span>Analysing…';
+  }
+
+  fetch('/monitor/explain/' + eventId + '/', {
+    method: 'POST',
+    headers: {
+      'X-CSRFToken': getCsrfToken(),
+      'Content-Type': 'application/json',
+    },
+    credentials: 'same-origin',
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.success) {
+      resultDiv.innerHTML = renderAnalysis(data.analysis, data.cached);
+      aiRow.style.display = '';
+      btn.innerHTML = (data.cached
+        ? '<i class="bi bi-check-circle me-1"></i>Cached'
+        : '<i class="bi bi-check-circle me-1"></i>Done');
+      btn.style.color = '#50fa7b';
+      btn.style.borderColor = '#50fa7b';
+    } else {
+      resultDiv.innerHTML = renderError(data.error || 'Unknown error');
+      aiRow.style.display = '';
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-cpu me-1"></i>Retry';
+    }
+  })
+  .catch(err => {
+    resultDiv.innerHTML = renderError(err.message);
+    aiRow.style.display = '';
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-cpu me-1"></i>Retry';
+  });
+}
+
+// Parse markdown sections like "## Attack Summary\ntext" into HTML cards
+function renderAnalysis(text, cached) {
+  const sectionIcons = {
+    'Attack Summary':           'bi-exclamation-octagon',
+    'Attack Mechanism':         'bi-diagram-3',
+    'Potential Impact':         'bi-lightning',
+    'Indicators of Compromise': 'bi-search',
+    'Recommended Mitigation':  'bi-shield-check',
+    'Severity Assessment':     'bi-bar-chart',
+  };
+
+  let html = '<div class="ai-result">';
+  html += '<h5><i class="bi bi-cpu me-2"></i>AI Threat Analysis';
+  if (cached) {
+    html += ' <span style="font-size:10px; background:rgba(80,250,123,.1); color:#50fa7b; border:1px solid rgba(80,250,123,.3); padding:2px 8px; border-radius:20px; margin-left:8px;">Cached</span>';
+  }
+  html += '</h5>';
+
+  // Split on ## headers
+  const parts = text.split(/^##\s+/m).filter(p => p.trim());
+  if (parts.length === 0) {
+    html += '<div class="ai-section-body">' + escHtml(text) + '</div>';
+  } else {
+    parts.forEach(part => {
+      const lines = part.split('\n');
+      const title = lines[0].trim();
+      const body  = lines.slice(1).join('\n').trim();
+      const icon  = sectionIcons[title] || 'bi-dot';
+      html += `<div class="ai-section">
+        <div class="ai-section-title"><i class="bi ${icon}"></i>${escHtml(title)}</div>
+        <div class="ai-section-body">${escHtml(body)}</div>
+      </div>`;
+    });
+  }
+
+  html += '</div>';
+  return html;
+}
+
+function renderError(msg) {
+  return `<div class="ai-result" style="border-left-color:#dc3545;">
+    <h5 style="color:#dc3545;"><i class="bi bi-exclamation-triangle me-2"></i>Analysis Failed</h5>
+    <div class="ai-section-body" style="color:#ff6b6b;">${escHtml(msg)}</div>
+    <div style="font-size:11px; color:#555; margin-top:10px;">
+      Make sure Ollama is running: <code style="color:#aaa;">ollama serve</code>
+    </div>
+  </div>`;
+}
+
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/\n/g, '<br>');
+}
+</script>
+{% endblock %}

@@ -1,0 +1,104 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block nav_dash %}active{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<!-- Stats Cards -->
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-icon red"><i class="fa-solid fa-ban"></i></div>
+    <div class="stat-info">
+      <span class="stat-value">{{ stats.blocked_events }}</span>
+      <span class="stat-label">IPs Blocked</span>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon yellow"><i class="fa-solid fa-triangle-exclamation"></i></div>
+    <div class="stat-info">
+      <span class="stat-value">{{ stats.flagged_events }}</span>
+      <span class="stat-label">Flagged Events</span>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon blue"><i class="fa-solid fa-chart-line"></i></div>
+    <div class="stat-info">
+      <span class="stat-value">{{ stats.total_events }}</span>
+      <span class="stat-label">Total Events</span>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon green"><i class="fa-solid fa-shield-check"></i></div>
+    <div class="stat-info">
+      <span class="stat-value">{{ stats.whitelisted_ips }}</span>
+      <span class="stat-label">Trusted IPs</span>
+    </div>
+  </div>
+</div>
+
+<!-- Charts + Recent Events -->
+<div class="panels-row">
+  <!-- Attack Type Chart -->
+  <div class="panel panel-chart">
+    <div class="panel-header">
+      <h2><i class="fa-solid fa-chart-pie"></i> Attack Distribution</h2>
+    </div>
+    <div class="panel-body" style="display:flex;align-items:center;justify-content:center;min-height:260px;">
+      {% if attack_summary %}
+        <canvas id="attackChart" width="260" height="260"></canvas>
+      {% else %}
+        <div class="empty-state"><i class="fa-solid fa-circle-check"></i><p>No attacks detected yet.</p></div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Recent Events Table -->
+  <div class="panel panel-events">
+    <div class="panel-header">
+      <h2><i class="fa-solid fa-clock-rotate-left"></i> Recent Events</h2>
+      <a href="{% url 'dashboard-events' %}" class="panel-link">View all →</a>
+    </div>
+    <div class="panel-body">
+      {% if recent_events %}
+      <table class="data-table">
+        <thead><tr>
+          <th>Timestamp</th><th>Src IP</th><th>Attack</th><th>Action</th>
+        </tr></thead>
+        <tbody>
+          {% for ev in recent_events %}
+          <tr>
+            <td class="mono">{{ ev.timestamp|date:"H:i:s" }}</td>
+            <td class="mono">{{ ev.src_ip }}</td>
+            <td><span class="badge badge-{{ ev.attack_type|lower }}">{{ ev.attack_type }}</span></td>
+            <td><span class="badge badge-action-{{ ev.action_taken|lower }}">{{ ev.action_taken }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        <div class="empty-state"><i class="fa-solid fa-circle-check"></i><p>No events recorded yet.</p></div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+{% if attack_summary %}
+<script>
+const labels = [{% for a in attack_summary %}"{{ a.attack_type }}"{% if not forloop.last %},{% endif %}{% endfor %}];
+const data   = [{% for a in attack_summary %}{{ a.count }}{% if not forloop.last %},{% endif %}{% endfor %}];
+const colors = ["#ef4444","#f97316","#eab308","#22c55e","#3b82f6","#a855f7"];
+new Chart(document.getElementById("attackChart"), {
+  type: "doughnut",
+  data: { labels, datasets: [{ data, backgroundColor: colors, borderWidth: 2, borderColor: "#1e293b" }] },
+  options: {
+    cutout: "65%",
+    plugins: {
+      legend: { position: "bottom", labels: { color: "#94a3b8", font: { family: "Inter" } } }
+    }
+  }
+});
+</script>
+{% endif %}
+{% endblock %}
